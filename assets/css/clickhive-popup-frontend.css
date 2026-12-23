@@ -1,0 +1,192 @@
+.clickhive-popup{position:fixed;inset:0;z-index:var(--chp-z,99999);display:none;align-items:center;justify-content:center;padding:var(--chp-off-top,0) var(--chp-off-right,0) var(--chp-off-bottom,0) var(--chp-off-left,0);box-sizing:border-box;pointer-events:none}
+.clickhive-popup[hidden]{display:none}
+.clickhive-popup.is-opening,
+.clickhive-popup.is-open,
+.clickhive-popup.is-closing,
+.clickhive-popup--editor {
+    display: flex;
+}
+
+/* Prevent interaction while the modal is closing. */
+.clickhive-popup.is-closing .clickhive-popup-dialog,
+.clickhive-popup.is-closing .clickhive-popup-backdrop {
+    pointer-events: none;
+}
+.clickhive-popup-backdrop{position:absolute;inset:0;background:var(--chp-backdrop,#000);opacity:0;-webkit-backdrop-filter:blur(var(--chp-backdrop-blur,0));backdrop-filter:blur(var(--chp-backdrop-blur,0));transition:opacity var(--chp-duration,300ms) var(--chp-easing,ease)}
+.clickhive-popup-dialog{position:relative;box-sizing:border-box;width:var(--chp-width,600px);min-width:var(--chp-min-width,0);max-width:var(--chp-max-width,92vw);height:var(--chp-height,auto);max-height:var(--chp-max-height,90vh);overflow:var(--chp-overflow,auto);padding:var(--chp-padding,2em);border:var(--chp-border-width,0) var(--chp-border-style,solid) var(--chp-border-color,transparent);border-radius:var(--chp-radius,8px);box-shadow:var(--chp-shadow,none);background-color:var(--chp-bg,#fff);background-image:var(--chp-bg-image,none);background-position:var(--chp-bg-pos,center);background-size:var(--chp-bg-size,cover);background-repeat:var(--chp-bg-repeat,no-repeat);font-size:var(--chp-font-size,inherit);font-weight:var(--chp-font-weight,inherit);line-height:var(--chp-line-height,inherit);text-align:var(--chp-text-align,inherit);color:var(--chp-text-color,inherit);opacity:0;pointer-events:auto;transition:opacity var(--chp-duration,300ms) var(--chp-easing,ease),transform var(--chp-duration,300ms) var(--chp-easing,ease)}
+.clickhive-popup-dialog a{color:var(--chp-link-color,inherit)}
+.clickhive-popup.is-open .clickhive-popup-backdrop{opacity:var(--chp-backdrop-opacity,.6);pointer-events:auto;transition-delay:var(--chp-delay,0ms)}
+.clickhive-popup.is-open .clickhive-popup-dialog{opacity:1;transform:none;transition-delay:var(--chp-delay,0ms)}
+/* entrance start states */
+.clickhive-popup-anim--zoom .clickhive-popup-dialog{transform:scale(.9)}
+.clickhive-popup-anim--slide-top .clickhive-popup-dialog{transform:translateY(-40px)}
+.clickhive-popup-anim--slide-bottom .clickhive-popup-dialog{transform:translateY(40px)}
+.clickhive-popup-anim--slide-left .clickhive-popup-dialog{transform:translateX(-40px)}
+.clickhive-popup-anim--slide-right .clickhive-popup-dialog{transform:translateX(40px)}
+.clickhive-popup-anim--rotate .clickhive-popup-dialog{transform:rotate(-6deg) scale(.92)}
+.clickhive-popup-anim--flip .clickhive-popup-dialog{transform:perspective(900px) rotateX(-18deg)}
+/* exit variants */
+.clickhive-popup--out-fade .clickhive-popup-dialog{transform:none!important}
+.clickhive-popup--out-none .clickhive-popup-backdrop,.clickhive-popup--out-none .clickhive-popup-dialog{transition:none!important}
+/* types */
+.clickhive-popup--slide-in{align-items:flex-end;justify-content:flex-end}
+.clickhive-popup--fullscreen .clickhive-popup-dialog{width:100vw;max-width:100vw;height:100vh;max-height:100vh;border-radius:0}
+.clickhive-popup--bar-top{align-items:flex-start}
+.clickhive-popup--bar-bottom{align-items:flex-end}
+.clickhive-popup--bar-top .clickhive-popup-dialog,.clickhive-popup--bar-bottom .clickhive-popup-dialog{width:100%;max-width:100%;border-radius:0}
+.clickhive-popup--bar-top .clickhive-popup-backdrop,.clickhive-popup--bar-bottom .clickhive-popup-backdrop{display:none}
+/* explicit alignment overrides */
+.clickhive-popup-h--start{justify-content:flex-start}.clickhive-popup-h--center{justify-content:center}.clickhive-popup-h--end{justify-content:flex-end}
+.clickhive-popup-v--start{align-items:flex-start}.clickhive-popup-v--center{align-items:center}.clickhive-popup-v--end{align-items:flex-end}
+html.clickhive-popup-lock{overflow:hidden}
+/* responsive (values are only set when the editor filled them in) */
+@media (max-width:1024px){
+ .clickhive-popup-dialog{width:var(--chp-width-t,var(--chp-width,600px));padding:var(--chp-padding-t,var(--chp-padding,2em))}
+}
+@media (max-width:767px){
+ .clickhive-popup-dialog{width:var(--chp-width-m,var(--chp-width-t,var(--chp-width,600px)));max-width:var(--chp-max-width-m,var(--chp-max-width,92vw));padding:var(--chp-padding-m,var(--chp-padding-t,var(--chp-padding,2em)))}
+ .clickhive-popup--fullscreen .clickhive-popup-dialog,.clickhive-popup--bar-top .clickhive-popup-dialog,.clickhive-popup--bar-bottom .clickhive-popup-dialog{width:100%}
+}
+@media (prefers-reduced-motion:reduce){.clickhive-popup-backdrop,.clickhive-popup-dialog{transition:none!important;transform:none!important}}
+/* ===== Builder preview: native attr-designated Setup toggle =====
+   Off: hide overlay AND its hit area so the rest of Cornerstone is editable.
+   On: use the iframe viewport, matching the actual frontend modal preview.
+   Outside click / X / Escape dismiss via editor-only JS, not public JS.
+   Note: the builder toolbar and Inspector live outside the preview iframe.
+*/
+.clickhive-popup.clickhive-popup--editor,
+.clickhive-popup.clickhive-popup--editor.is-open,
+.clickhive-popup.clickhive-popup--editor.is-opening,
+.clickhive-popup.clickhive-popup--editor.is-closing {
+  display: none !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Editor preview, shown while "Modal Preview" is On.
+ * Rendered IN THE PAGE FLOW (not as a fixed full-screen layer) so it behaves like
+ * any other section in Cornerstone: hover outlines, selection boxes and the
+ * element toolbar draw on top of it normally. A fixed overlay with a huge
+ * z-index, isolation and overflow:hidden covered Cornerstone's own highlight
+ * layer, so child elements (rows, columns, form) could not be seen as selected. */
+.clickhive-popup.clickhive-popup--editor[data-chp-preview-enabled="1"]:not(.clickhive-popup--preview-dismissed),
+.clickhive-popup.clickhive-popup--editor[data-chp-preview-enabled="true"]:not(.clickhive-popup--preview-dismissed) {
+  display: flex !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 48px 16px !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: auto !important;
+  z-index: auto !important;
+}
+
+.clickhive-popup.clickhive-popup--editor[data-chp-preview-enabled="1"]:not(.clickhive-popup--preview-dismissed) .clickhive-popup-backdrop,
+.clickhive-popup.clickhive-popup--editor[data-chp-preview-enabled="true"]:not(.clickhive-popup--preview-dismissed) .clickhive-popup-backdrop {
+  display: block;
+  position: absolute;
+  inset: 0;
+  opacity: var(--chp-backdrop-opacity, .5);
+  pointer-events: auto;
+  transition: none;
+  z-index: auto;
+}
+.clickhive-popup.clickhive-popup--editor[data-chp-preview-enabled="1"]:not(.clickhive-popup--preview-dismissed) .clickhive-popup-dialog,
+.clickhive-popup.clickhive-popup--editor[data-chp-preview-enabled="true"]:not(.clickhive-popup--preview-dismissed) .clickhive-popup-dialog {
+  display: block;
+  position: relative;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: none;
+  z-index: auto;
+  /* No inner scroll box in the editor: it would clip Cornerstone's outlines. */
+  max-height: none !important;
+  overflow: visible !important;
+}
+/* While closed, disable the entire overlay subtree, not only the parent. */
+.clickhive-popup.clickhive-popup--editor:not([data-chp-preview-enabled="1"]):not([data-chp-preview-enabled="true"]) .clickhive-popup-backdrop,
+.clickhive-popup.clickhive-popup--editor:not([data-chp-preview-enabled="1"]):not([data-chp-preview-enabled="true"]) .clickhive-popup-dialog,
+.clickhive-popup.clickhive-popup--editor.clickhive-popup--preview-dismissed .clickhive-popup-backdrop,
+.clickhive-popup.clickhive-popup--editor.clickhive-popup--preview-dismissed .clickhive-popup-dialog {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* Design values (padding / border / radius / shadow).
+ * PHP writes the base-breakpoint values of the native Design controls as --chp-d-* variables, so
+ * they work even before Cornerstone's generated stylesheet loads. The generated per-element
+ * selector (.eXX-X .clickhive-popup-dialog) is more specific and still wins for responsive overrides. */
+.clickhive-popup .clickhive-popup-dialog {
+  padding: var(--chp-d-padding, var(--chp-design-padding, var(--chp-padding, 2em)));
+  border-width: var(--chp-d-bw, var(--chp-border-width, 0));
+  border-style: var(--chp-d-bs, var(--chp-border-style, solid));
+  border-color: var(--chp-d-bc, var(--chp-border-color, transparent));
+  border-radius: var(--chp-d-radius, var(--chp-radius, 0));
+  box-shadow: var(--chp-d-shadow, var(--chp-shadow, none));
+}
+
+/* While open the overlay itself must receive clicks (backdrop click-to-close). Bars stay click-through. */
+.clickhive-popup.is-open { pointer-events: auto; }
+.clickhive-popup--bar-top.is-open,
+.clickhive-popup--bar-bottom.is-open { pointer-events: none; }
+
+
+/* ===== Close button (Themeco Modal style) =====================================
+   Close Size  = font-size of the button (1em default); the X is 1em wide.
+   Dimensions  = clickable box: x1-x5 of Close Size.
+   Location    = tl / tr / bl / br. Attach To = screen corner or popup corner.
+   Color       = base + interaction (hover/focus). Thickness = line weight of the X.
+   Inspector values arrive as generated TSS (higher specificity); the custom
+   properties below are fallbacks rendered inline by PHP. */
+.clickhive-popup .clickhive-popup-close{
+  position:absolute;top:0;right:0;left:auto;bottom:auto;z-index:2;
+  display:flex;align-items:center;justify-content:center;
+  box-sizing:border-box;margin:var(--chp-close-margin,10px);padding:0;border:0;border-radius:0;
+  background:transparent;box-shadow:none;cursor:pointer;line-height:1;
+  font-size:var(--chp-close-fs,1em);
+  width:calc(1em * var(--chp-close-dims,2));height:calc(1em * var(--chp-close-dims,2));
+  color:var(--chp-close-color,rgba(255,255,255,.5));
+  transition:color .2s ease;
+}
+.clickhive-popup .clickhive-popup-close:hover,
+.clickhive-popup .clickhive-popup-close:focus-visible{color:var(--chp-close-color-alt,var(--chp-close-color,#fff))}
+.clickhive-popup .clickhive-popup-close:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+.clickhive-popup.clickhive-popup-close--tl .clickhive-popup-close{left:0;right:auto}
+.clickhive-popup.clickhive-popup-close--bl .clickhive-popup-close{top:auto;bottom:0;left:0;right:auto}
+.clickhive-popup.clickhive-popup-close--br .clickhive-popup-close{top:auto;bottom:0}
+.clickhive-popup .clickhive-popup-close-x{position:relative;display:block;width:1em;height:1em;pointer-events:none}
+.clickhive-popup .clickhive-popup-close-x::before,
+.clickhive-popup .clickhive-popup-close-x::after{
+  content:"";position:absolute;left:0;top:50%;width:100%;
+  height:var(--chp-close-thick,2px);margin-top:calc(var(--chp-close-thick,2px) / -2);
+  border-radius:var(--chp-close-thick,2px);background:currentColor;
+}
+.clickhive-popup .clickhive-popup-close-x::before{transform:rotate(45deg)}
+.clickhive-popup .clickhive-popup-close-x::after{transform:rotate(-45deg)}
+/* Small screens: keep a gutter so a wide popup shrinks instead of overflowing. */
+@media (max-width:767px){.clickhive-popup--modal{padding:12px}}
+.clickhive-popup-dialog:focus{outline:none}
+
+/* Re-opened after a Cornerstone page update: appear instantly, no second fade. */
+.clickhive-popup.clickhive-popup--instant,
+.clickhive-popup.clickhive-popup--instant * { transition: none !important; animation: none !important; }
