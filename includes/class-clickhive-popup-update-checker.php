@@ -3,22 +3,26 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Wrapper around YahnisElsts/plugin-update-checker (v5.7).
- * Define in wp-config.php (never commit tokens):
- *   CLICKHIVE_POPUP_UPDATE_SOURCE  e.g. https://github.com/<owner>/clickhive-popup/
+ * Sites update from the clickhive-popup.zip attached to each GitHub release.
+ * Optional overrides in wp-config.php (never commit tokens):
+ *   CLICKHIVE_POPUP_UPDATE_SOURCE  another repository, or false to turn updates off
  *   CLICKHIVE_POPUP_UPDATE_TOKEN   read-only GitHub token (private repo)
  *   CLICKHIVE_POPUP_UPDATE_BRANCH  e.g. main
  */
 class ClickHivePopup_Update_Checker {
 
+	const SOURCE = 'https://github.com/vinwilli72/clickhive-popup/';
+
 	public static function init() {
+		$source = defined( 'CLICKHIVE_POPUP_UPDATE_SOURCE' ) ? CLICKHIVE_POPUP_UPDATE_SOURCE : self::SOURCE;
 		$lib = CLICKHIVE_POPUP_DIR . 'plugin-update-checker/plugin-update-checker.php';
-		if ( ! defined( 'CLICKHIVE_POPUP_UPDATE_SOURCE' ) || ! CLICKHIVE_POPUP_UPDATE_SOURCE || ! file_exists( $lib ) ) {
+		if ( ! $source || ! file_exists( $lib ) ) {
 			return; // Missing config must never break the site.
 		}
 		try {
 			require_once $lib;
 			$checker = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker(
-				CLICKHIVE_POPUP_UPDATE_SOURCE,
+				$source,
 				CLICKHIVE_POPUP_FILE,
 				'clickhive-popup'
 			);
@@ -29,7 +33,7 @@ class ClickHivePopup_Update_Checker {
 				$checker->setAuthentication( CLICKHIVE_POPUP_UPDATE_TOKEN );
 			}
 			if ( method_exists( $checker, 'getVcsApi' ) ) {
-				$checker->getVcsApi()->enableReleaseAssets( '/\.zip($|[?&#])/i' );
+				$checker->getVcsApi()->enableReleaseAssets( '/clickhive-popup\.zip($|[?&#])/i' );
 			}
 		} catch ( \Throwable $e ) {
 			// Silent on purpose: never print or log credentials.

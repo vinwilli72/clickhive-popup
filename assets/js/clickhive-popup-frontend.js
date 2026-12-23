@@ -31,6 +31,8 @@
   function markSession(id) { setCookie(cname(id) + '_s', '1'); }
   function signedUp() { return getCookie(SIGNED_UP) === '1'; }
   function markSignedUp() { setCookie(SIGNED_UP, '1', 3650); }
+  // "Hide After Signup" covers every popup ('site') or only the one signed up through ('popup').
+  function siteWide(cv) { return !cv || cv.scope !== 'popup'; }
 
   // ?chpopup_reset=1 clears every ClickHive popup cookie (for testing).
   if (/[?&]chpopup_reset=1/.test(window.location.search)) {
@@ -67,7 +69,7 @@
   }
   function why(p) { // returns a reason string when NOT eligible, '' when eligible
     var c = p.cfg, rec = read(c.id);
-    if (c.conversion && c.conversion.stop && (rec.converted || signedUp())) { return 'already signed up'; }
+    if (c.conversion && c.conversion.stop && (rec.converted || (siteWide(c.conversion) && signedUp()))) { return 'already signed up'; }
     if (c.stopAfterClose && rec.dismissed) { return 'dismissed earlier'; }
     if (c.maxDisplays > 0 && (rec.count || 0) >= c.maxDisplays) { return 'max displays reached'; }
     if (c.frequency === 'session') {
@@ -307,7 +309,7 @@
     if (!p.converted) {
       p.converted = true;
       var rec = read(p.cfg.id); rec.converted = true; write(p.cfg.id, rec);
-      markSignedUp();
+      if (siteWide(p.cfg.conversion)) { markSignedUp(); }
       log(p, 'converted');
       emit(p, 'converted');
     }
@@ -321,13 +323,18 @@
     }
   }
 
-  // A submit counts only when the form holds a plausible email address,
-  // so an empty or half-filled form never marks the visitor as signed up.
+  // A submit counts only when the form holds a plausible email address or phone
+  // number, so an empty or half-filled form never marks the visitor as signed up.
   function looksLikeSignup(form) {
     if (!form || !form.querySelectorAll) { return false; }
     var fields = form.querySelectorAll('input[type="email"], input[name*="email"], input[name*="Email"]');
     for (var i = 0; i < fields.length; i++) {
       if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((fields[i].value || '').trim())) { return true; }
+    }
+    var phones = form.querySelectorAll('input[type="tel"], input[name*="phone" i]');
+    for (var j = 0; j < phones.length; j++) {
+      var v = (phones[j].value || '').trim(), digits = v.replace(/\D/g, '');
+      if (/^[\d\s().+\-]+$/.test(v) && digits.length >= 10 && digits.length <= 15) { return true; }
     }
     return false;
   }
@@ -403,6 +410,8 @@
   //   - Contact Form 7 / Gravity Forms / WPForms / Fluent Forms: their success events.
   //   - Any form: it is replaced by a message inside the popup.
   //   - The "Signup Event" set in the Inspector.
+  //   - Redirects: the form sends the visitor to a different address on this site
+  //     (checked on the next page, see resumePending).
   // On an error signal, or when nothing confirms, the popup stays open and nothing is counted.
   var PENDING_MS = 60000;
 
@@ -415,9 +424,44 @@
   }
   function isPending(id) { return !!(pending[id] && Date.now() - pending[id].t < PENDING_MS); }
 
+  // Remembers a submit across a page load, for forms that redirect. Session storage
+  // only: it belongs to this tab and is removed as soon as it is read.
+  var STORE = 'chp_pending';
+  function pageKey() { return window.location.pathname + window.location.search; }
+  function savePending(p) {
+    try {
+      window.sessionStorage.setItem(STORE, JSON.stringify({
+        id: p.cfg.id, t: Date.now(), from: pageKey(), site: siteWide(p.cfg.conversion)
+      }));
+    } catch (e) {}
+  }
+  function clearPending() { try { window.sessionStorage.removeItem(STORE); } catch (e) {} }
+
+  // Runs once per page. Landing on a different address after a submit means the form
+  // accepted it and redirected. Landing on the same address with the form still there
+  // means it was refused. The popup itself doesn't have to exist on this page.
+  function resumePending() {
+    var s = null;
+    try { s = JSON.parse(window.sessionStorage.getItem(STORE) || 'null'); } catch (e) {}
+    clearPending();
+    if (!s || !s.id || Date.now() - s.t > PENDING_MS) { return; }
+    var p = registry[s.id];
+    if (s.from === pageKey() && (!p || p.el.querySelector('form'))) {
+      if (DEBUG && window.console) { console.log('[ClickHivePopup] page reloaded without a confirmed signup:', s.id); }
+      return;
+    }
+    if (DEBUG && window.console) { console.log('[ClickHivePopup] signup confirmed by redirect:', s.id); }
+    var rec = read(s.id); rec.converted = true; write(s.id, rec);
+    if (s.site) { markSignedUp(); }
+    track(s.id, 'signup');
+    if (p) { p.converted = true; p.signupTracked = true; }
+    document.dispatchEvent(new CustomEvent('chpopup:converted', { detail: { id: s.id } }));
+  }
+
   function startPending(p, form) {
     var id = p.cfg.id;
     pending[id] = { t: Date.now() };
+    savePending(p);
     clearTimeout(p.timer);           // cancel Auto Close while the visitor is signing up
     log(p, 'form submitted - waiting for confirmation');
     emit(p, 'submitted');
@@ -426,7 +470,7 @@
     clearTimeout(p.pendingTimer);
     p.pendingTimer = setTimeout(function () {
       if (isPending(id) || pending[id]) {
-        delete pending[id];
+        delete pending[id]; clearPending();
         var cur = registry[id];
         if (cur) { stopInPlace(cur); log(cur, 'no confirmation received - popup stays open, signup not counted'); }
       }
@@ -434,13 +478,13 @@
   }
   function succeed(p, how) {
     var id = p.cfg.id;
-    delete pending[id];
+    delete pending[id]; clearPending();
     stopInPlace(p);
     log(p, 'signup confirmed: ' + how);
     convert(p, p.open);
   }
   function fail(p, how) {
-    delete pending[p.cfg.id];
+    delete pending[p.cfg.id]; clearPending();
     stopInPlace(p);
     clearTimeout(p.closeTimer); p.closeQueued = false;
     log(p, 'signup NOT confirmed (' + how + ') - popup stays open');
@@ -607,6 +651,11 @@
     }
   });
 
+  // Leaving through a link is not a redirect: don't count it as a signup.
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('a[href]')) { clearPending(); }
+  }, true);
+
   // Data-attribute triggers: <a data-clickhive-popup-open="my-popup">
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-clickhive-popup-open]');
@@ -615,7 +664,9 @@
 
   function boot() {
     var nodes = document.querySelectorAll('[data-clickhive-popup]');
-    [].forEach.call(nodes, function (n) { init(n); });
+    [].forEach.call(nodes, function (n) { init(n, true); });
+    resumePending(); // before the triggers, so a new signup isn't shown the popup again
+    for (var id in registry) { if (registry.hasOwnProperty(id)) { bindTrigger(registry[id]); } }
     bindJQuery();
     if (DEBUG && window.console) { console.log('[ClickHivePopup] popups found:', nodes.length, Object.keys(registry)); }
     var forced = (window.location.search.match(/[?&]chpopup_open=([\w-]+)/) || [])[1];

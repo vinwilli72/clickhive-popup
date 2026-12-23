@@ -60,7 +60,7 @@ function clickhive_popup_defaults() {
 		// Behavior: targeting
 		// 'tg_url' => '', 'tg_query' => '', 'tg_utm' => '', 'tg_referrer' => '', 'tg_visitor' => 'any',
 		// Behavior: conversion
-		'conv_forms' => true, 'conv_event' => '', 'conv_close' => true, 'conv_close_delay' => '5', 'conv_stop' => true, 'conv_external' => '',
+		'conv_forms' => true, 'conv_event' => '', 'conv_close' => true, 'conv_close_delay' => '5', 'conv_stop' => true, 'conv_scope' => 'site', 'conv_external' => '',
 		// Behavior: advanced
 		'popup_id' => '', 'custom_css' => '', 'debug' => false,
 	);
@@ -664,6 +664,10 @@ function clickhive_popup_builder() {
 				clickhive_popup_toggle( 'conv_close', __( 'Close on Signup', 'clickhive-popup' ) ),
 				array( 'key' => 'conv_close_delay', 'type' => 'number', 'label' => __( 'Close Delay (s)', 'clickhive-popup' ), 'options' => array( 'placeholder' => '0 = stay open' ), 'condition' => array( 'conv_close' => true ) ),
 				clickhive_popup_toggle( 'conv_stop', __( 'Hide After Signup', 'clickhive-popup' ) ),
+				array_merge( clickhive_popup_select( 'conv_scope', __( 'Hide', 'clickhive-popup' ), array(
+					'site'  => __( 'All Popups', 'clickhive-popup' ),
+					'popup' => __( 'This Popup Only', 'clickhive-popup' ),
+				) ), array( 'condition' => array( 'conv_stop' => true ) ) ),
 			) ),
 			clickhive_popup_group( 'clickhive-popup-behavior:advanced', __( '', 'clickhive-popup' ), array(
 				clickhive_popup_text( 'popup_id', __( 'Popup ID', 'clickhive-popup' ), array( 'options' => array( 'monospace' => true, 'placeholder' => 'free-lesson-popup' ) ) ),
@@ -825,6 +829,7 @@ function clickhive_popup_render( $data ) {
 			// Seconds after the signup is CONFIRMED (thank-you visible). 0 = stay open.
 			'delay'    => clickhive_popup_close_delay( isset( $data['conv_close_delay'] ) ? $data['conv_close_delay'] : 5 ),
 			'stop'     => clickhive_popup_bool( isset( $data['conv_stop'] ) ? $data['conv_stop'] : true ),
+			'scope'    => clickhive_popup_pick( isset( $data['conv_scope'] ) ? $data['conv_scope'] : 'site', array( 'site', 'popup' ), 'site' ),
 		),
 		'testParam'      => clickhive_popup_test_param( isset( $data['test_param'] ) ? $data['test_param'] : '' ),
 		'debug'          => clickhive_popup_bool( $data['debug'] ),
