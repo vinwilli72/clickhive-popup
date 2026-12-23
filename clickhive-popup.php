@@ -3,25 +3,27 @@
  * Plugin Name: ClickHive Popup
  * Plugin URI: https://clickhivemarketing.com
  * Description: Popup element for the Themeco Cornerstone / Pro builder. Build the popup content (including Cornerstone forms) visually; triggers, cookies and targeting live in the Inspector.
- * Version: 1.5.0
+ * Version: 1.6.0
  * Author: ClickHive Marketing
  * Author URI: https://clickhivemarketing.com
  * Text Domain: clickhive-popup
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * License: GPLv2 or later
+ * Update URI: https://github.com/vinwilli72/clickhive-popup
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CLICKHIVE_POPUP_VERSION', '1.5.0' );
+define( 'CLICKHIVE_POPUP_VERSION', '1.6.0' );
 define( 'CLICKHIVE_POPUP_FILE', __FILE__ );
 define( 'CLICKHIVE_POPUP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CLICKHIVE_POPUP_URL', plugin_dir_url( __FILE__ ) );
 
 /*
- * Automatic updates are OFF unless configured in wp-config.php. Never put
- * credentials in this file: anything here ships inside every ZIP.
+ * Updates come from published releases on GitHub (see the update checker class).
+ * These optional wp-config.php constants override that. Never put credentials
+ * in this file: anything here ships inside every ZIP.
  *
  *   define( 'CLICKHIVE_POPUP_UPDATE_SOURCE', 'https://github.com/<owner>/clickhive-popup/' );
  *   define( 'CLICKHIVE_POPUP_UPDATE_BRANCH', 'main' );

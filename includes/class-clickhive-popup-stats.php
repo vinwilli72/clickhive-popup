@@ -98,6 +98,41 @@ class ClickHivePopup_Stats {
 		return false !== $wpdb->query( 'DELETE FROM ' . self::table() ); // DELETE: works where TRUNCATE privilege is missing.
 	}
 
+	/* ---------- Abuse limits (the tracking address is public) ---------- */
+
+	/** Browsers send Origin (or Referer) with these requests. Other sites and simple scripts don't match. */
+	private static function from_this_site( WP_REST_Request $req ) {
+		$from = $req->get_header( 'origin' );
+		$from = $from ? $from : $req->get_header( 'referer' );
+		$host = $from ? wp_parse_url( $from, PHP_URL_HOST ) : '';
+		return $host && strtolower( $host ) === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	}
+
+	/** Up to 60 events a minute per address. Only a salted hash is kept, for one minute. */
+	private static function too_many() {
+		$limit = (int) apply_filters( 'clickhive_popup_track_limit', 60 );
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key   = 'chp_rl_' . substr( wp_hash( $ip . '|' . floor( time() / MINUTE_IN_SECONDS ) ), 0, 20 );
+		$count = (int) get_transient( $key );
+		if ( $count >= $limit ) {
+			return true;
+		}
+		set_transient( $key, $count + 1, MINUTE_IN_SECONDS );
+		return false;
+	}
+
+	/** Made-up popup IDs can't fill the table: at most 100 different popups a day. */
+	private static function too_many_popups( $popup_id ) {
+		global $wpdb;
+		$table = self::table();
+		$day   = current_time( 'Y-m-d' );
+		$known = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE day = %s AND popup_id = %s", $day, $popup_id ) );
+		if ( $known ) {
+			return false;
+		}
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE day = %s", $day ) ) >= 100;
+	}
+
 	/* ---------- REST ---------- */
 
 	public static function register_routes() {
@@ -121,6 +156,12 @@ class ClickHivePopup_Stats {
 		}
 		if ( ! ClickHivePopup_Settings::get( 'tracking' ) ) {
 			return new WP_REST_Response( array( 'ok' => true, 'skipped' => 'tracking off' ), 200 );
+		}
+		if ( ! self::from_this_site( $req ) ) {
+			return new WP_REST_Response( array( 'ok' => false ), 403 );
+		}
+		if ( self::too_many() || self::too_many_popups( $id ) ) {
+			return new WP_REST_Response( array( 'ok' => false ), 429 );
 		}
 		self::record( $id, $event );
 		return new WP_REST_Response( array( 'ok' => true ), 200 );
